@@ -1,0 +1,100 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: dna-service-principal
+  title: DNA Service Principal
+  description: Create a DNA Service Principal
+  labels:
+    dna.template/is-public: yes
+  tags:
+    - recommended
+    - connectivity
+spec:
+  owner: group:mars-dna-team
+  type: resource-catalog-item
+
+  parameters:
+  - title: Choose an existing repository
+    required:
+      - repoUrl
+    properties:
+      repoUrl:
+        title: Repository
+        type: string
+        description: Repository to create the item in
+        ui:field: TerraformRepoPickerExtension
+  - title: Provide some information
+    required:
+      - spn_name
+      - repository_name
+      - tenant_id
+      - subscription_id
+      - environment
+      - branch_name
+    properties:
+      spn_name:
+        title: Service Principal
+        type: string
+        description: The name of the service principal
+      repository_name:
+        title: Repository Name
+        type: string
+        description: The name of the target repository
+      tenant_id:
+        title: Azure Tenant ID
+        type: string
+        description: ID of the Azure tenant
+      subscription_id:
+        title: Subscription ID
+        type: string
+        description: ID of the Azure Subscription
+      environment:
+        title: Environment
+        type: string
+        description: The environment to add this component to
+        enum:
+          - development
+          - production
+      branch_name:
+        title: Branch Name
+        type: string
+        description: The name of the branch to create the pull request for
+
+  steps:
+    - id: template_skeleton
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: skeleton
+        values:
+          environment: ${{ parameters.environment }}
+          spn_name: ${{ parameters.spn_name }}
+          repository_name: ${{ parameters.repository_name }}
+
+    - id: rename_file
+      name: Rename templated file
+      action: fs:rename
+      input:
+        files:
+          - from: ./skeleton/main.tf
+            to: ./skeleton/${{ parameters.repository_name }}-${{ parameters.environment }}.tf
+
+    - id: publish_pr
+      name: Open Pull-Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        branchName: "${{ parameters.branch_name }}"
+        title: "Deploying ${{ parameters.spn_name }} to ${{ parameters.environment }} environment"
+        description: |
+          Create the **${{ parameters.spn_name }}** for the ${{ parameters.environment }} environment.
+          The Terraform plan will run automatically. If the plan looks good, then merging the PR 
+          will automatically apply the Terraform
+        sourcePath: ./skeleton
+        targetPath: ./${{ parameters.environment }}
+
+  output:
+    links:
+      - title: View pull-request
+        url: ${{ steps.publish_pr.output.remoteUrl }}

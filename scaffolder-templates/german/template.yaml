@@ -1,0 +1,159 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: web-app-k8s
+  title: Kubernetes Web Application
+  description: A containerized web application deployed to Kubernetes
+  labels:
+    dna.template/is-public: yes
+  tags:
+    - recommended
+    - kubernetes
+    - web-app
+spec:
+  owner: group:boxboat
+  type: web-app
+  parameters:
+  - title: Choose a location
+    required:
+      - repoUrl
+    properties:
+      repoUrl:
+        title: Repository Location
+        type: string
+        ui:field: RepoUrlPicker
+        ui:options:
+          allowedHosts:
+            - github.com
+          allowedOwners:
+            - github-platform-engineering
+  - title: Application Information
+    required:
+      - application_name
+      - container_registry_name
+      - image_name
+      - owner
+      - description
+    properties:
+      application_name:
+        title: Application Name
+        type: string
+        pattern: '^[a-zA-Z0-9\-]+$'
+        description: The name of this application (Alphanumberic and hyphens only)
+      enable_ingress:
+        title: Enable Ingress?
+        type: boolean
+        description: Whether an ingress record in Kubernetes should be created for this app
+        default: false
+      container_registry_name:
+        title: Container Registry Name
+        type: string
+        description: "The name of the Azure Container Registry to deploy the image to"
+      image_name:
+        title: Image Name
+        type: string
+        description: The name of the container image your application will be built as
+      owner:
+        title: Owner
+        type: string
+        description: Group that owns this repository
+        ui:field: OwnerPicker
+        ui:options:
+          allowedKinds:
+            - Group
+      description:
+        title: Description
+        type: string
+        description: Help others understand what this application is for
+    dependencies:
+      enable_ingress:
+        oneOf:
+        - properties:
+            enable_ingress:
+              const: false
+        - properties:
+            enable_ingress:
+              const: true
+            ingress_private_ip:
+              title: Use Private IP?
+              type: boolean
+              description: Whether the ingress should use a private or public IP address
+              default: false
+    ui:order: [
+      "application_name",
+      "enable_ingress",
+      "ingress_private_ip",
+      "container_registry_name",
+      "image_name",
+      "owner",
+      "description"
+    ]
+  - title: Kubernetes Information
+    required:
+      - aks_cluster_name
+      - aks_resource_group
+      - aks_subscription_id
+      - service_principal_client_id
+    properties:
+      aks_cluster_name:
+        title: AKS Cluster Name
+        type: string
+        description: The name of the AKS cluster to deploy the application into
+      aks_resource_group:
+        title: AKS Resource Group
+        type: string
+        description: The name of the resource group the AKS cluster is deployed into
+      aks_subscription_id:
+        title: AKS Subscription ID
+        type: string
+        description: The Azure Subscription ID the AKS cluster is deployed into
+      service_principal_client_id:
+        title: Service Principal Client Id
+        type: string
+        description: The id of the service principal the platform team provided you for deploying your infrastructure
+
+  steps:
+    - id: template_skeleton
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          application_name: ${{ parameters.application_name }}
+          enable_ingress: ${{ parameters.enable_ingress }}
+          ingress_private_ip: ${{ parameters.ingress_private_ip }}
+          container_registry_name: ${{ parameters.container_registry_name }}
+          image_name: ${{ parameters.image_name }}
+          aks_cluster_name: ${{ parameters.aks_cluster_name }}
+          aks_resource_group: ${{ parameters.aks_resource_group }}
+          aks_subscription_id: ${{ parameters.aks_subscription_id }}
+          service_principal_client_id: ${{ parameters.service_principal_client_id }}
+          owner: ${{ parameters.owner }}
+          description: ${{ parameters.description }}
+          destination: ${{ parameters.repoUrl | parseRepoUrl }}
+          repoUrl: ${{ parameters.repoUrl }}
+
+    - id: publish
+      name: Publish Skeleton
+      action: publish:github
+      input:
+        allowedHosts: ["github.com"]
+        description: ${{ parameters.description }}
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: "main"
+        access: "github-platform-engineering/${{ parameters.owner }}"
+
+    - id: register
+      name: Register
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: "/catalog-info.yaml"
+
+  output:
+    links:
+      - title: View repository
+        url: ${{ steps.publish.output.repoContentsUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

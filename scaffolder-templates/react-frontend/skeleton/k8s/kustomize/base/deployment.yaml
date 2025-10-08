@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: ${{values.destination.repo}}
+  name: ${{values.destination.repo}}-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ${{values.destination.repo}}
+  template:
+    metadata:
+      labels:
+        app: ${{values.destination.repo}}
+    spec:
+      containers:
+      - image: ${{ values.container_registry_name }}/${{ values.image_name }}
+        name: simple-tracker-frontend
+        ports:
+          - containerPort: 3000

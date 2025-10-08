@@ -1,0 +1,89 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: azure-sql-database
+  title: Azure SQL Database
+  description: Create an Azure SQL database for your microservice
+  labels:
+    dna.template/is-public: yes
+  tags:
+    - recommended
+    - terraform-sample
+spec:
+  owner: group:boxboat
+  type: azure-sql-database
+
+  parameters:
+  - title: Choose an existing repository
+    required:
+      - repoUrl
+    properties:
+      repoUrl:
+        title: Repository Location
+        type: string
+        ui:field: RepoUrlPicker
+        ui:options:
+          allowedHosts:
+            - github.com
+          allowedOwners:
+            - github-platform-engineering
+          allowedRepos:
+            - infrastructure
+  - title: Provide some information
+    required:
+      - database_name
+    properties:
+      database_name:
+        title: Database Name
+        type: string
+        description: The name of the Azure SQL database. Dashes allowed.
+      admin_username:
+        title: Admin Username
+        type: string
+        description: The database admnistrator's username.
+
+  steps:
+    - id: template_skeleton
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: skeleton
+        values:
+          database_name: ${{ parameters.database_name }}
+          admin_username: ${{ parameters.admin_username }}
+
+    - id: rename_file
+      name: Rename templated file
+      action: fs:rename
+      input:
+        files:
+          - from: ./skeleton/main.tf
+            to: ./skeleton/database_${{parameters.database_name}}.tf
+
+    - id: format_terraform
+      name: Format Terraform
+      action: boxboat:format-terraform
+      input:
+        workingDirectory: ./skeleton
+
+    - id: publish_pr
+      name: Open Pull-Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        branchName: "add-database-${{ parameters.database_name }}"
+        title: "Deploying ${{ parameters.database_name }}"
+        description: |
+          This pull-request creates a database called **${{ parameters.database_name }}** in the development environment.
+
+          :eyes: The Terraform plan will run automatically. Check out the comments of this pull-request.
+          
+          :white_check_mark: If the plan looks good, then **merging** the PR will automatically apply the Terraform and create the database.
+        sourcePath: ./skeleton
+        targetPath: ./development
+
+  output:
+    links:
+      - title: View pull-request
+        url: ${{ steps.publish_pr.output.remoteUrl }}

@@ -1,0 +1,6 @@
+# Crash log files
+crash.log
+crash.*.log
+
+# DS_Store for mac
+**/.DS_Store

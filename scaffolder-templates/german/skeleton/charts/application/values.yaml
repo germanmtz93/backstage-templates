@@ -1,0 +1,27 @@
+deployment:
+
+  replicaCount: 1
+  port: 80
+
+  image:
+
+    pullPolicy: IfNotPresent
+
+    # The name of the image for the kubernetes pod
+    # NOTE: Doesn't have to be the same as the name in the container registry
+    name: ${{ values.image_name }}
+
+    # The fully qualified FQDN for the container image (this must be overwritten)
+    fullyQualifiedTag: myregistry.azurecr.io/my-image:my-tag
+
+service:
+  port: 80
+
+ingress:
+  enabled: ${{ "true" if values.enable_ingress else "false" }}
+
+  # Whether the ingress uses the private ip or the public ip on the app gateway
+  isPrivate: ${{ "true" if values.ingress_private_ip else "false" }}
+
+  # The hostname for the ingress (this must be overwritten)
+  host: yourhostname.goes.here

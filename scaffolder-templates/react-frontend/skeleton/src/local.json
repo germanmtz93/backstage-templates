@@ -1,0 +1,4 @@
+{
+  "apiUrl": "${{ values.api_url }}",
+  "url": "http://localhost:8080"
+}

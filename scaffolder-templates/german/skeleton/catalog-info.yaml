@@ -1,0 +1,18 @@
+# This file contains a description of this application
+# and will be ingested into the Backstage catalog
+
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{values.destination.repo | dump}}
+  description: ${{values.description | dump}}
+  annotations:
+    github.com/project-slug: ${{values.destination.owner + "/" + values.destination.repo}}
+    backstage.io/techdocs-ref: dir:.
+    repoUrl: ${{values.repoUrl}}
+    backstage.io/kubernetes-id: ${{values.destination.repo | dump}}
+    backstage.io/kubernetes-namespace: ${{values.destination.repo | dump}}
+spec:
+  type: web-app
+  lifecycle: experimental
+  owner: ${{values.owner | dump}}

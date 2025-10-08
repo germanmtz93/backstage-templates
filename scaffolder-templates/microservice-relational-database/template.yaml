@@ -1,0 +1,134 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: microservice-relational-database
+  title: Microservice Relational Database
+  description: A sample template
+  labels:
+    dna.template/is-public: yes
+  tags:
+    - recommended
+    - terraform-sample
+spec:
+  owner: group:boxboat
+  type: microservice-relational-database
+
+  parameters:
+  - title: Choose an existing repository
+    required:
+      - repoUrl
+    properties:
+      repoUrl:
+        title: Repository
+        type: string
+        description: Repository to create the item in
+        ui:field: TerraformRepoPickerExtension
+  - title: Provide some information
+    required:
+      - service_name
+      - resource_name
+      - terraform_name
+      - location
+      - environment
+      - branch_name
+    properties:
+      service_name:
+        title: Microservice Azure Name
+        type: string
+        description: The name of the microservice
+      resource_name:
+        title: Resource Group Name
+        type: string
+        description: The name of the RG you are creating in Azure
+      terraform_name:
+        title: RG Terraform Name
+        type: string
+        description: A unique name for this terraform resource in your project
+      location:
+        title: Location
+        type: string
+        description: The Azure region to deploy this RG to
+        enum:
+          - eastus2
+          - westeurope
+      environment:
+        title: Environment
+        type: string
+        description: The environment to add this component to
+        enum:
+          - staging
+          - production
+      branch_name:
+        title: Branch Name
+        type: string
+        description: The name of the branch to create the pull request for
+
+  steps:
+    - id: template_skeleton
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: skeleton
+        values:
+          terraform_name: ${{ parameters.terraform_name }}
+          service_name: ${{ parameters.service_name }}
+          resource_name: ${{ parameters.resource_name }} # Hardcoding this for now
+          location: ${{ parameters.location }}
+
+    - id: rename_file
+      name: Rename templated file
+      action: fs:rename
+      input:
+        files:
+          - from: ./skeleton/main.tf
+            to: ./skeleton/${{parameters.terraform_name}}.tf
+
+    - id: format_terraform
+      name: Format Terraform
+      action: boxboat:format-terraform
+      input:
+        workingDirectory: ./skeleton
+
+    - id: publish_pr
+      name: Open Pull-Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        branchName: "${{ parameters.branch_name }}"
+        title: "Deploying ${{ parameters.resource_name }} to ${{ parameters.environment }} environment"
+        description: |
+          Create the **${{ parameters.resource_name }}** for the ${{ parameters.environment }} environment.
+
+          The Terraform plan will run automatically. If the plan looks good, then merging the PR 
+          will automatically apply the Terraform
+        sourcePath: ./skeleton
+        targetPath: ./${{ parameters.environment }}
+
+    # - id: fetch_environment
+    #   name: Fetch Environment Settings
+    #   action: boxboat:fetch-environment
+
+    # - id: api_call_example_get
+    #   name: Call our API with a GET
+    #   action: boxboat:http-call
+    #   input:
+    #     url: 'https://reqres.in/api/users/2'
+    #     method: 'GET'
+
+    # - id: api_call_example_post
+    #   name: Call our API with a POST
+    #   action: boxboat:http-call
+    #   input:
+    #     url: 'https://httpbin.org/anything'
+    #     method: 'POST'
+    #     headers:
+    #       authorization: 'api_key=${{ steps.fetch_environment.output.settings.your_api_key }}'
+    #     jsonBody:
+    #       hello: world
+    #       parameters-are-cool: ${{ parameters.resource_name }}
+
+  output:
+    links:
+      - title: View pull-request
+        url: ${{ steps.publish_pr.output.remoteUrl }}

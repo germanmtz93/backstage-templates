@@ -1,0 +1,9 @@
+# This file is for the TechDocs feature in Backstage
+
+site_name: "${{ values.application_name }}"
+
+nav:
+  - Home: index.md
+
+plugins:
+  - techdocs-core

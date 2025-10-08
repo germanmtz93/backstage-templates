@@ -1,0 +1,117 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: web-app-k8s-v2
+  title: Microservice on Kubernetes 
+  description: A containerized microservice on Kubernetes
+  labels:
+    dna.template/is-public: yes
+  tags:
+    - recommended
+    - kubernetes
+    - api
+spec:
+  owner: group:boxboat
+  type: api
+  parameters:
+  - title: Choose a repository
+    required:
+      - repoUrl
+    properties:
+      repoUrl:
+        title: Repository Location
+        type: string
+        ui:field: RepoUrlPicker
+        ui:options:
+          allowedHosts:
+            - github.com
+          allowedOwners:
+            - github-platform-engineering
+  - title: API Information
+    required:
+      - owner
+      - description
+    properties:
+      description:
+        title: Description
+        type: string
+        description: Tell us about the API. What's it for?
+      owner:
+        title: Owner
+        type: string
+        description: Group that owns this repository
+        ui:field: OwnerPicker
+        ui:options:
+          allowedKinds:
+            - Group
+    ui:order: [
+      "description",
+      "owner"     
+    ]
+
+  steps:
+    - id: template_skeleton
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          application_name: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+          container_registry_name: "acrtoolsclusterca9fc3a4fc5d9b0b34370075eb45cf6c.azurecr.io"
+          image_name: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+          subscription_id: "cb87be4f-1fc8-4539-bf00-cfe21a36e926"
+          service_principal_client_id: "ad3311cb-69a0-49a9-b2c7-0e756538342f"
+          owner: ${{ parameters.owner }}
+          description: ${{ parameters.description }}
+          destination: ${{ parameters.repoUrl | parseRepoUrl }}
+          repoUrl: ${{ parameters.repoUrl }}
+
+    - id: publish
+      name: Publish Skeleton
+      action: publish:github
+      input:
+        allowedHosts: ["github.com"]
+        description: ${{ parameters.description }}
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: "main"
+        protectEnforceAdmins: false
+        access: "github-platform-engineering/${{ parameters.owner }}"
+
+    - id: register
+      name: Register
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: "/catalog-info.yaml"
+    
+    - id: publish_pr
+      name: Open Pull-Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        branchName: "hello-world"
+        title: "Welcome! Here's your microservice :eyes:"
+        description: |
+          Welcome to your new repository for **${{ (parameters.repoUrl | parseRepoUrl).repo }}**. 
+
+          Make any changes you would like. Right now, anything deployed to main, will get deployed to an Azure Kubernetes Service cluster.
+        sourcePath: ./.backstage
+        targetPath: .
+    
+    - id: run_action
+      name: Deploy in Development
+      action: github:actions:dispatch
+      input: 
+        repoUrl: "github.com?repo=argocd2&owner=github-platform-engineering"
+        workflowId: "argocd-autopilot.yaml"
+        branchOrTagName: "main"
+        workflowInputs:
+          app-name: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+
+  output:
+    links:
+      - title: View pull-request
+        url: ${{ steps.publish_pr.output.remoteUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

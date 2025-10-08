@@ -1,0 +1,96 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: terraform-repository
+  title: Terraform Repository
+  description: A sample template showing how to create a repository hosting Terraform code
+  tags:
+    - recommended
+    - terraform-repository
+spec:
+  owner: group:boxboat
+  type: terraform-repository
+  parameters:
+  - title: Choose a location
+    required:
+      - repoUrl
+    properties:
+      repoUrl:
+        title: Repository Location
+        type: string
+        ui:field: RepoUrlPicker
+        ui:options:
+          allowedHosts:
+            - github.com
+          allowedOwners:
+            - github-platform-engineering
+  - title: Provide some information
+    required:
+      - subscription_id
+      - owner
+    properties:
+      aad_application_id:
+        title: Azure AD Application ID
+        type: string
+        description: The Azure AD Application ID you will use for authenticating to Azure
+      subscription_id:
+        title: Subscription ID
+        type: string
+        description: The Subscription ID you will be deploying the Terraform resources to
+      owner:
+        title: Owner
+        type: string
+        description: Group that owns this repository
+        ui:field: OwnerPicker
+        ui:options:
+          allowedKinds:
+            - Group
+      description:
+        title: Description
+        type: string
+        description: Help others understand what this repository is for.
+  steps:
+    - id: template_skeleton
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          description: ${{ parameters.description }}
+          destination: ${{ parameters.repoUrl | parseRepoUrl }}
+          repoUrl: ${{ parameters.repoUrl }}
+          owner: ${{ parameters.owner }}
+          aad_application_id: "${{ parameters.aad_application_id }}"
+          subscription_id: "${{ parameters.subscription_id }}"
+          tenant_id: "9e2c6a16-2c0f-45c1-a107-7bc5cf1f7c5f" # Boxboat IBM Tenant
+
+    - id: format_terraform
+      name: Format Terraform
+      action: boxboat:format-terraform
+      input:
+        workingDirectory: ./
+
+    - id: publish
+      name: Publish Skeleton
+      action: publish:github
+      input:
+        allowedHosts: ["github.com"]
+        description: ${{ parameters.description }}
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: "main"
+        access: "github-platform-engineering/${{ parameters.owner }}"
+
+    - id: register
+      name: Register
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: "/catalog-info.yaml"
+
+  output:
+    links:
+      - title: View repository
+        url: ${{ steps.publish.output.repoContentsUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
